@@ -24,6 +24,8 @@ def test_defaults_load_in_stub_mode() -> None:
     assert settings.llm.mode == "stub"
     assert settings.llm.profile == "dev"
     assert settings.llm.config_dir == Path("config")
+    assert settings.llm.cache == "off"
+    assert settings.llm.cache_path == Path(".cache/llm.sqlite")
     assert settings.openrouter.api_key is None
     assert str(settings.openrouter.base_url) == "https://openrouter.ai/api/v1"
     assert settings.openrouter.app_url is None
@@ -36,6 +38,22 @@ def test_defaults_load_in_stub_mode() -> None:
     assert settings.langfuse.secret_key is None
     assert str(settings.langfuse.host) == "https://cloud.langfuse.com/"
     assert settings.aws.region == "ap-south-1"
+
+
+def test_llm_cache_settings_defaults_and_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
+    default_settings = load_settings(_env_file=None)
+    assert default_settings.llm.cache == "off"
+    assert default_settings.llm.cache_path == Path(".cache/llm.sqlite")
+
+    monkeypatch.setenv("PROVISO_LLM__CACHE", "sqlite")
+    monkeypatch.setenv("PROVISO_LLM__CACHE_PATH", ".cache/eval-e2.sqlite")
+    overridden = load_settings(_env_file=None)
+    assert overridden.llm.cache == "sqlite"
+    assert overridden.llm.cache_path == Path(".cache/eval-e2.sqlite")
+
+    monkeypatch.setenv("PROVISO_LLM__CACHE", "redis")
+    with pytest.raises(ConfigError):
+        load_settings(_env_file=None)
 
 
 def test_env_overrides_nested_delimiter(monkeypatch: pytest.MonkeyPatch) -> None:

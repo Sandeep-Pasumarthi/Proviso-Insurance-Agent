@@ -47,13 +47,15 @@ class AppSettings(BaseModel):
 
 
 class LLMSettings(BaseModel):
-    """LLM execution mode, active model profile, and path to YAML config files."""
+    """LLM execution mode, active model profile, config path, and optional eval cache."""
 
     model_config = ConfigDict(frozen=True)
 
     mode: Literal["live", "stub"] = "live"
     profile: ProfileName = "dev"
     config_dir: Path = Path("config")
+    cache: Literal["off", "sqlite"] = "off"
+    cache_path: Path = Path(".cache/llm.sqlite")
 
 
 class OpenRouterSettings(BaseModel):

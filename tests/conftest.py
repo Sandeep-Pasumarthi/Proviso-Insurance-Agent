@@ -10,8 +10,18 @@ from proviso.config import get_settings
 
 
 @pytest.fixture(autouse=True)
-def isolate_settings_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[None]:
-    """Isolate tests from host PROVISO_* env vars, the repo .env file, and the LRU cache."""
+def isolate_settings_env(
+    request: pytest.FixtureRequest,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> Iterator[None]:
+    """Isolate offline tests from host PROVISO_* env vars, repo .env, and LRU cache."""
+    if request.node.get_closest_marker("live") is not None:
+        get_settings.cache_clear()
+        yield
+        get_settings.cache_clear()
+        return
+
     for key in list(os.environ):
         if key.startswith("PROVISO_"):
             monkeypatch.delenv(key, raising=False)
