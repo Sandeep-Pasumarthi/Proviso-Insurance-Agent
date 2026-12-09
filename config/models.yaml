@@ -1,0 +1,135 @@
+default_profile: dev
+
+profiles:
+  dev:
+    roles:
+      intake:
+        primary: "openrouter:z-ai/glm-5.3-flash"
+        fallbacks:
+          - "openrouter:deepseek/deepseek-v4.1-flash"
+        temperature: 0.0
+        max_tokens: 2048
+
+      supervisor:
+        primary: "openrouter:deepseek/deepseek-v4.1-flash"
+        fallbacks:
+          - "openrouter:z-ai/glm-5.3-flash"
+        temperature: 0.0
+        max_tokens: 4096
+
+      medical_reviewer:
+        primary: "openrouter:deepseek/deepseek-v4.1-flash"
+        fallbacks:
+          - "openrouter:z-ai/glm-5.3-flash"
+        temperature: 0.0
+        max_tokens: 4096
+
+      coverage_analyst:
+        primary: "openrouter:deepseek/deepseek-v4.1-flash"
+        fallbacks:
+          - "openrouter:z-ai/glm-5.3-flash"
+        temperature: 0.0
+        max_tokens: 4096
+
+      exclusion_advocate:
+        primary: "openrouter:deepseek/deepseek-v4.1-flash"
+        fallbacks:
+          - "openrouter:z-ai/glm-5.3-flash"
+        temperature: 0.0
+        max_tokens: 4096
+
+      adjudicator:
+        primary: "openrouter:deepseek/deepseek-v4.1-flash"
+        fallbacks:
+          - "openrouter:z-ai/glm-5.3-flash"
+        temperature: 0.0
+        max_tokens: 4096
+
+      verifier:
+        primary: "openrouter:z-ai/glm-5.3-flash"
+        fallbacks:
+          - "openrouter:z-ai/glm-5.3-flashx"
+        temperature: 0.0
+        max_tokens: 2048
+
+      followup_chat:
+        primary: "openrouter:z-ai/glm-5.3-flash"
+        fallbacks:
+          - "openrouter:deepseek/deepseek-v4.1-flash"
+        temperature: 0.1
+        max_tokens: 2048
+
+    reranker: "openrouter:cohere/rerank-5-fast"
+
+  final:
+    roles:
+      intake:
+        primary: "openrouter:anthropic/claude-haiku-5.5"
+        fallbacks:
+          - "google:gemini-4-hydrogen"
+        temperature: 0.0
+        max_tokens: 2048
+
+      supervisor:
+        primary: "openrouter:anthropic/claude-sonnet-5.5"
+        fallbacks:
+          - "openrouter:openai/gpt-6.2-sol"
+        temperature: 0.0
+        max_tokens: 4096
+
+      medical_reviewer:
+        primary: "openrouter:anthropic/claude-sonnet-5.5"
+        fallbacks:
+          - "openrouter:openai/gpt-6.2-sol"
+        temperature: 0.0
+        max_tokens: 4096
+
+      coverage_analyst:
+        primary: "openrouter:anthropic/claude-sonnet-5.5"
+        fallbacks:
+          - "openrouter:openai/gpt-6.2-sol"
+        temperature: 0.0
+        max_tokens: 4096
+
+      exclusion_advocate:
+        primary: "openrouter:anthropic/claude-sonnet-5.5"
+        fallbacks:
+          - "openrouter:openai/gpt-6.2-sol"
+        temperature: 0.0
+        max_tokens: 4096
+
+      adjudicator:
+        primary: "openrouter:anthropic/claude-sonnet-5.5"
+        fallbacks:
+          - "openrouter:openai/gpt-6.2-sol"
+        temperature: 0.0
+        max_tokens: 4096
+
+      verifier:
+        primary: "google:gemini-4-hydrogen"
+        fallbacks:
+          - "openrouter:openai/gpt-6.2-sol"
+        temperature: 0.0
+        max_tokens: 2048
+
+      followup_chat:
+        primary: "openrouter:anthropic/claude-haiku-5.5"
+        fallbacks:
+          - "google:gemini-4-hydrogen"
+        temperature: 0.1
+        max_tokens: 2048
+
+    reranker: "openrouter:cohere/rerank-5-fast"
+
+embeddings:
+  provider: google
+  model: "gemini-embedding-2"
+  output_dimensionality: 1024
+
+google_pricing_usd_per_million:
+  gemini-4-hydrogen:
+    input: 1.50
+    output: 7.50
+  gemini-embedding-2:
+    input: 0.20
+    output: 0.0
