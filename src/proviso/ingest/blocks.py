@@ -9,7 +9,7 @@ import json
 import statistics
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -348,6 +348,7 @@ class ParsedDocument:
     garbled_pages: tuple[int, ...] = ()
     device: str = "unknown"
     docling_version: str = "unknown"
+    model_snapshots: dict[str, str] = field(default_factory=dict[str, str])
     cache_hit: bool = False
     docling_cache_hit: bool = False
     elapsed_s: float = 0.0
@@ -368,6 +369,7 @@ class ParsedDocument:
             "page_count": self.page_count,
             "device": self.device,
             "docling_version": self.docling_version,
+            "model_snapshots": dict(self.model_snapshots),
             "cache_hit": self.cache_hit,
             "docling_cache_hit": self.docling_cache_hit,
             "elapsed_s": round(self.elapsed_s, 4),
@@ -389,6 +391,7 @@ class ParsedDocument:
         from proviso.ingest.quality import QualityReport
 
         raw_quality = data.get("quality")
+        raw_snapshots = data.get("model_snapshots")
         return cls(
             sha256=str(data["sha256"]),
             page_count=int(data["page_count"]),
@@ -398,6 +401,9 @@ class ParsedDocument:
             garbled_pages=tuple(int(p) for p in data.get("garbled_pages", ())),
             device=str(data.get("device", "unknown")),
             docling_version=str(data.get("docling_version", "unknown")),
+            model_snapshots={str(k): str(v) for k, v in dict(raw_snapshots).items()}
+            if raw_snapshots is not None
+            else {},
             cache_hit=bool(data.get("cache_hit", False)),
             docling_cache_hit=bool(data.get("docling_cache_hit", False)),
             elapsed_s=float(data.get("elapsed_s", 0.0)),
@@ -889,6 +895,7 @@ def from_docling(
     garbled_pages: Sequence[int] = (),
     device: str = "unknown",
     docling_version: str = "unknown",
+    model_snapshots: Mapping[str, str] | None = None,
     cache_hit: bool = False,
     docling_cache_hit: bool = False,
     elapsed_s: float = 0.0,
@@ -1134,6 +1141,7 @@ def from_docling(
         garbled_pages=tuple(sorted(set(garbled_pages))),
         device=device,
         docling_version=docling_version,
+        model_snapshots=dict(model_snapshots) if model_snapshots else {},
         cache_hit=cache_hit,
         docling_cache_hit=docling_cache_hit,
         elapsed_s=elapsed_s,

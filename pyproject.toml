@@ -118,6 +118,12 @@ testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "-ra --strict-markers --strict-config"
+filterwarnings = [
+    # Emitted inside docling 2.158 internals (pydantic serialisation of OcrOptions.force_full_page_ocr
+    # and StandardPdfPipeline reading generate_table_images), not from Proviso code.
+    "ignore:.*force_full_page_ocr.*deprecated:DeprecationWarning",
+    "ignore:.*generate_table_images.*deprecated:DeprecationWarning",
+]
 markers = [
     "live: tests that call real external services (deselect with -m 'not live')",
     "integration: tests that require Docker / Testcontainers Postgres (deselect with -m 'not integration')",

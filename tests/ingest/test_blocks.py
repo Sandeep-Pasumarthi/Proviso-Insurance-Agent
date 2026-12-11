@@ -18,6 +18,7 @@ from proviso.ingest import (
     PagePreflight,
     ParsedDocument,
     PreflightReport,
+    QualityReport,
     StageTimings,
     compute_quality_report,
     from_docling,
@@ -237,15 +238,21 @@ def _build_handcrafted_docling_doc() -> tuple[DoclingDocument, dict[int, tuple[G
 
 def test_from_docling_captures_marker_multipage_spans_typography_tables_and_widening() -> None:
     doc, page_glyphs = _build_handcrafted_docling_doc()
+    snapshots = {
+        "layout": "docling-project/docling-layout-heron@8f39ad3c0b4c",
+        "tableformer": "docling-project/docling-models@abcdef123456",
+    }
     parsed = from_docling(
         doc,
         sha256="c" * 64,
         page_glyphs_by_page=page_glyphs,
         device="cpu",
         docling_version="2.158.0",
+        model_snapshots=snapshots,
     )
 
     assert parsed.page_count == 2
+    assert parsed.model_snapshots == snapshots
     heading = next(b for b in parsed.blocks if b.label == BlockLabel.HEADING)
     assert not hasattr(heading, "level")
     assert heading.text == "4. Coverage"
@@ -347,7 +354,12 @@ def test_from_docling_assigns_overlapping_cell_glyph_once_to_smaller_box() -> No
     inner_glyphs = _glyphs_at("Inner", start_x=130.0, y=565.0, start_index=len(outer_glyphs))
     page_glyphs = {1: (*outer_glyphs, *inner_glyphs)}
 
-    parsed = from_docling(doc, sha256="e" * 64, page_glyphs_by_page=page_glyphs)
+    parsed = from_docling(
+        doc,
+        sha256="e" * 64,
+        page_glyphs_by_page=page_glyphs,
+        model_snapshots={"layout": "docling-project/docling-layout-heron@8f39ad3c0b4c"},
+    )
     assert len(parsed.tables) == 1
     large_cell = next(c for c in parsed.tables[0].cells if c.col == 0)
     small_cell = next(c for c in parsed.tables[0].cells if c.col == 1)
@@ -386,6 +398,8 @@ def test_from_docling_assigns_overlapping_cell_glyph_once_to_smaller_box() -> No
     assert quality.multi_claimed_chars == 5
     assert quality.pages[0].multi_claimed_chars == 5
     assert quality.insertion_rate == 0.0
+    assert quality.model_snapshots == parsed.model_snapshots
+    assert QualityReport.from_dict(quality.to_dict()) == quality
 
 
 def test_from_docling_routes_textless_and_garbled_pages_to_ocr() -> None:

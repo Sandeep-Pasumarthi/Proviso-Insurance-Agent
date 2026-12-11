@@ -7,7 +7,7 @@ routing arrive in M1.2b (draft 06b).
 
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from proviso.ingest.blocks import BBox, BlockLabel, ParsedDocument
@@ -153,6 +153,7 @@ class QualityReport:
     timings: StageTimings
     multi_claimed_chars: int = 0
     pages: tuple[PageQuality, ...] = ()
+    model_snapshots: dict[str, str] = field(default_factory=dict[str, str])
 
     def low_coverage_pages(
         self,
@@ -196,6 +197,7 @@ class QualityReport:
             "table_cells": self.table_cells,
             "short_cells_vs_docling": self.short_cells_vs_docling,
             "timings": self.timings.to_dict(),
+            "model_snapshots": dict(self.model_snapshots),
             "pages": [page.to_dict() for page in self.pages],
         }
 
@@ -204,6 +206,7 @@ class QualityReport:
         """Reconstruct ``QualityReport`` from ``to_dict()`` output."""
         raw_cov = data.get("non_furniture_coverage")
         raw_agree = data.get("agrees_with_docling_share")
+        raw_snapshots = data.get("model_snapshots")
         return cls(
             non_furniture_coverage=float(raw_cov) if raw_cov is not None else None,
             pdf_non_furniture_chars=int(data["pdf_non_furniture_chars"]),
@@ -233,6 +236,9 @@ class QualityReport:
             timings=StageTimings.from_dict(data.get("timings", {})),
             multi_claimed_chars=int(data.get("multi_claimed_chars", 0)),
             pages=tuple(PageQuality.from_dict(p) for p in data.get("pages", ())),
+            model_snapshots={str(k): str(v) for k, v in dict(raw_snapshots).items()}
+            if raw_snapshots is not None
+            else {},
         )
 
 
@@ -452,4 +458,5 @@ def compute_quality_report(
         timings=timings,
         multi_claimed_chars=total_multi_claimed,
         pages=tuple(page_reports),
+        model_snapshots=dict(cleaned_doc.model_snapshots),
     )

@@ -438,6 +438,7 @@ def _build_parse_run_counts(parsed: ParsedDocument) -> dict[str, Any]:
         "cache_hit": int(parsed.cache_hit),
         "docling_cache_hit": int(parsed.docling_cache_hit),
         "elapsed_ms": max(1, round(parsed.elapsed_s * 1000)),
+        "model_snapshots": dict(parsed.model_snapshots),
         **{f"label_{label}": count for label, count in sorted(label_counts.items())},
     }
     if parsed.quality is not None:
@@ -617,6 +618,10 @@ def ingest_parse(
     table.add_row("Textless pages", textless_summary)
     table.add_row("Garbled pages", garbled_summary)
     table.add_row("Device", parsed.device)
+    snapshots_summary = (
+        ", ".join(f"{k}={v}" for k, v in sorted(parsed.model_snapshots.items())) or "none"
+    )
+    table.add_row("Model snapshots", snapshots_summary)
     table.add_row(
         "Cache (L1 docling / L2 parsed)",
         f"{'hit' if parsed.docling_cache_hit else 'miss'} / {'hit' if parsed.cache_hit else 'miss'}",

@@ -1,11 +1,13 @@
 """Layout-aware PDF parsing via Docling with a two-layer content-addressed cache.
 
 Layer 1 caches raw ``DoclingDocument`` JSON keyed on PDF bytes, Docling package
-versions, model snapshot identity, and semantic pipeline options. Layer 2 caches
-the post-processed ``ParsedDocument`` (canonical B* text, generic furniture
-stripping, and ``QualityReport``) keyed on the Layer 1 JSON bytes,
-``POSTPROC_VERSION``, and ``pypdfium2`` version — so post-processing edits never
-re-run Docling.
+versions, deterministic configured model specs (or baked ``artifacts_path`` file
+names and byte sizes — never local HuggingFace download state), and semantic
+``IngestSettings`` pipeline options. Layer 2 caches the post-processed
+``ParsedDocument`` (canonical B* text, generic furniture stripping,
+``QualityReport``, and provenance-only ``model_snapshots``) keyed on the Layer 1
+JSON bytes, ``POSTPROC_VERSION``, and ``pypdfium2`` version — so post-processing
+or IR shape edits never re-run Docling.
 
 Docling and PyTorch are imported lazily inside functions so importing
 ``proviso.ingest`` stays fast and unit tests never load torch.
@@ -37,9 +39,17 @@ if TYPE_CHECKING:
 
 log = get_logger(__name__)
 
-# Bump by hand whenever textlayer, preflight, furniture, or quality post-processing
-# changes so Layer 2 invalidates cleanly without re-running Docling (Layer 1).
-POSTPROC_VERSION: str = "1"
+# Bump by hand whenever textlayer, preflight, furniture, quality, or ParsedDocument
+# schema changes so Layer 2 invalidates cleanly without re-running Docling (Layer 1).
+# Bumped "1" -> "2" when ParsedDocument gained provenance-only `model_snapshots`.
+POSTPROC_VERSION: str = "2"
+
+# Pinned to match TableStructureModel.download_models() in docling 2.158 (which
+# passes these as local literals rather than module constants). Verified against
+# installed docling source by unit tests so a docling upgrade that changes them
+# fails loudly instead of silently reusing a stale Layer 1 cache.
+TABLEFORMER_REPO_ID: str = "docling-project/docling-models"
+TABLEFORMER_REVISION: str = "v2.3.0"
 
 _DOCLING_VERSION_PACKAGES: tuple[str, ...] = (
     "docling",
@@ -72,76 +82,129 @@ def get_pypdfium2_version() -> str:
     return _safe_pkg_version("pypdfium2")
 
 
+def _get_layout_model_spec() -> tuple[str, str, str]:
+    """Return ``(name, repo_id, revision)`` for Docling's configured layout model."""
+    from docling.datamodel.pipeline_options import PdfPipelineOptions
+
+    layout_options = PdfPipelineOptions().layout_options
+    model_spec: Any = getattr(layout_options, "model_spec", None)
+    if model_spec is None:  # pragma: no cover
+        raise ParseError(
+            "Docling PdfPipelineOptions.layout_options does not expose model_spec.",
+            details={"layout_options_type": type(layout_options).__name__},
+        )
+    return str(model_spec.name), str(model_spec.repo_id), str(model_spec.revision)
+
+
+def _hash_artifacts_dir(artifacts_path: Path) -> str | None:
+    """Hash relative POSIX paths and byte sizes of all files inside *artifacts_path*."""
+    entries = sorted(
+        (item.relative_to(artifacts_path).as_posix(), item.stat().st_size)
+        for item in artifacts_path.rglob("*")
+        if item.is_file()
+    )
+    if not entries:
+        return None
+    payload = "\n".join(f"{rel}:{size}" for rel, size in entries)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:12]
+
+
+def get_model_identity(settings: IngestSettings) -> dict[str, str]:
+    """Return deterministic model spec identities for Layer 1 cache keying.
+
+    Keys strictly on what Docling requests (``<repo_id>@<revision>`` for layout
+    and TableFormer) or — when ``settings.artifacts_path`` is set — on the names
+    and byte sizes of every file inside it. Never reads local HuggingFace download
+    state, so the returned identity is identical before and after first download.
+    """
+    if settings.artifacts_path is not None and settings.artifacts_path.is_dir():
+        digest = _hash_artifacts_dir(settings.artifacts_path)
+        if digest is not None:
+            return {
+                "source": "artifacts_path",
+                "artifacts_hash": digest,
+                "docling_ibm_models": _safe_pkg_version("docling-ibm-models"),
+            }
+
+    _layout_name, layout_repo_id, layout_revision = _get_layout_model_spec()
+    return {
+        "layout": f"{layout_repo_id}@{layout_revision}",
+        "tableformer": f"{TABLEFORMER_REPO_ID}@{TABLEFORMER_REVISION}",
+    }
+
+
 def _hf_hub_dir() -> Path:
+    hf_hub_cache = os.environ.get("HF_HUB_CACHE", "").strip()
+    if hf_hub_cache:
+        return Path(hf_hub_cache)
     hf_home = os.environ.get("HF_HOME", "").strip()
     if hf_home:
         return Path(hf_home) / "hub"
     return Path.home() / ".cache" / "huggingface" / "hub"
 
 
-def _read_hf_repo_revision(hub_dir: Path, repo_prefix: str) -> str | None:
-    """Return the HF snapshot commit hash for a cached repo prefix, if present."""
-    if not hub_dir.is_dir():
+def _read_hf_repo_snapshot(hub_dir: Path, repo_id: str, revision: str) -> str | None:
+    """Return ``<repo_id>@<commit[:12]>`` from local HF cache for provenance only.
+
+    Reads ``refs/<revision>`` (handling both branches such as ``main`` and tags
+    such as ``v2.3.0``), falling back to the single directory under ``snapshots/``
+    when exactly one snapshot exists. Never put this value in a cache key.
+    """
+    repo_dir = hub_dir / f"models--{repo_id.replace('/', '--')}"
+    if not repo_dir.is_dir():
         return None
-    matches = sorted(
-        entry
-        for entry in hub_dir.iterdir()
-        if entry.is_dir() and entry.name.startswith(repo_prefix)
-    )
-    for repo_dir in matches:
-        ref_main = repo_dir / "refs" / "main"
-        if ref_main.is_file():
-            try:
-                commit = ref_main.read_text(encoding="utf-8").strip()
-            except OSError:
-                commit = ""
-            if commit:
-                return f"{repo_dir.name}:{commit[:12]}"
-        snapshots_dir = repo_dir / "snapshots"
-        if snapshots_dir.is_dir():
-            snaps = sorted(s.name for s in snapshots_dir.iterdir() if s.is_dir())
-            if snaps:
-                return f"{repo_dir.name}:{snaps[-1][:12]}"
+
+    ref_file = repo_dir / "refs" / revision
+    if ref_file.is_file():
+        try:
+            commit = ref_file.read_text(encoding="utf-8").strip()
+        except OSError:
+            commit = ""
+        if commit:
+            return f"{repo_id}@{commit[:12]}"
+
+    snapshots_dir = repo_dir / "snapshots"
+    if snapshots_dir.is_dir():
+        snaps = [entry.name for entry in snapshots_dir.iterdir() if entry.is_dir()]
+        if len(snaps) == 1:
+            return f"{repo_id}@{snaps[0][:12]}"
+
     return None
 
 
-def get_model_identity(settings: IngestSettings) -> dict[str, str]:
-    """Resolve layout and TableFormer model identities for Layer 1 cache keying.
+def resolve_model_snapshots(settings: IngestSettings) -> dict[str, str]:
+    """Resolve local model snapshot commits for provenance only (never for cache keys).
 
-    Checks ``settings.artifacts_path`` when configured, otherwise inspects the
-    local HuggingFace hub cache (``refs/main`` or ``snapshots/<commit>``) for
-    ``docling-layout-heron`` and ``docling-models``. Falls back to the installed
-    ``docling-ibm-models`` version when HF snapshot hashes are unavailable (for
-    example before the first download or in unit tests).
+    Call *after* Docling conversion so any newly downloaded HuggingFace repos are
+    present in the local cache.
     """
-    ibm_models_ver = _safe_pkg_version("docling-ibm-models")
-
     if settings.artifacts_path is not None and settings.artifacts_path.is_dir():
-        entries = sorted(p.name for p in settings.artifacts_path.iterdir() if p.is_dir())
-        if entries:
-            digest = hashlib.sha256("|".join(entries).encode("utf-8")).hexdigest()[:12]
-            return {
-                "source": "artifacts_path",
-                "artifacts_hash": digest,
-                "docling_ibm_models": ibm_models_ver,
-            }
+        digest = _hash_artifacts_dir(settings.artifacts_path)
+        if digest is not None:
+            return {"artifacts_path": f"{settings.artifacts_path.name}@{digest}"}
 
     hub_dir = _hf_hub_dir()
-    layout_rev = _read_hf_repo_revision(hub_dir, "models--docling-project--docling-layout")
-    table_rev = _read_hf_repo_revision(hub_dir, "models--docling-project--docling-models")
+    _layout_name, layout_repo_id, layout_revision = _get_layout_model_spec()
+    snapshots: dict[str, str] = {}
 
-    return {
-        "layout": layout_rev or f"docling-ibm-models:{ibm_models_ver}",
-        "tableformer": table_rev or f"docling-ibm-models:{ibm_models_ver}",
-    }
+    layout_snap = _read_hf_repo_snapshot(hub_dir, layout_repo_id, layout_revision)
+    if layout_snap is not None:
+        snapshots["layout"] = layout_snap
+
+    table_snap = _read_hf_repo_snapshot(hub_dir, TABLEFORMER_REPO_ID, TABLEFORMER_REVISION)
+    if table_snap is not None:
+        snapshots["tableformer"] = table_snap
+
+    return snapshots
 
 
 def pipeline_options_fingerprint(settings: IngestSettings) -> str:
     """Return a stable 12-char SHA-256 digest of output-affecting pipeline options.
 
-    ``num_threads`` is excluded because it affects execution speed, not parsed
-    output. Changing ``ocr`` or ``table_mode`` changes the digest and invalidates
-    any stale Layer 1 cache entry automatically.
+    Built strictly from Proviso's own ``IngestSettings`` fields (never by calling
+    ``model_dump()`` on Docling options). ``num_threads`` is excluded because it
+    affects execution speed, not parsed output. Changing ``ocr`` or ``table_mode``
+    changes the digest and invalidates any stale Layer 1 cache entry automatically.
     """
     payload = {
         "do_table_structure": True,
@@ -164,8 +227,8 @@ def build_docling_cache_key(
     """Build the Layer 1 (Docling JSON) content-addressed cache identifier.
 
     Combines ``sha256(file)`` with the versions of ``docling``, ``docling-core``,
-    ``docling-parse``, and ``docling-ibm-models``, the layout and TableFormer
-    model identity, and ``pipeline_options_fingerprint(settings)``.
+    ``docling-parse``, and ``docling-ibm-models``, the deterministic layout and
+    TableFormer model specs, and ``pipeline_options_fingerprint(settings)``.
     """
     resolved_versions = dict(versions) if versions is not None else get_docling_versions()
     resolved_models = (
@@ -294,19 +357,39 @@ def build_converter(settings: IngestSettings) -> "DocumentConverter":  # pragma:
     )
 
 
-def _read_layer1_device(meta_path: Path) -> str:
+def _read_layer1_meta(meta_path: Path) -> tuple[str, dict[str, str]]:
     if not meta_path.is_file():
-        return "cache"
+        return "cache", {}
     try:
         raw = json.loads(meta_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
-        return "cache"
-    return str(raw.get("device", "cache"))
+        return "cache", {}
+    device = str(raw.get("device", "cache"))
+    raw_snapshots = raw.get("model_snapshots")
+    snapshots = (
+        {str(k): str(v) for k, v in dict(raw_snapshots).items()}
+        if raw_snapshots is not None
+        else {}
+    )
+    return device, snapshots
 
 
-def _write_layer1_meta(meta_path: Path, *, device: str, versions: Mapping[str, str]) -> None:
+def _write_layer1_meta(
+    meta_path: Path,
+    *,
+    device: str,
+    versions: Mapping[str, str],
+    model_snapshots: Mapping[str, str],
+) -> None:
     meta_path.write_text(
-        json.dumps({"device": device, "versions": dict(versions)}, indent=2),
+        json.dumps(
+            {
+                "device": device,
+                "versions": dict(versions),
+                "model_snapshots": dict(model_snapshots),
+            },
+            indent=2,
+        ),
         encoding="utf-8",
     )
 
@@ -352,7 +435,8 @@ def parse_pdf(
     Stages:
     1. Layer 2 cache lookup (skips both Docling and post-processing on hit).
     2. Preflight + cached ``pypdfium2`` glyph extraction per page.
-    3. Docling standard pipeline (Layer 1 cached JSON).
+    3. Docling standard pipeline (Layer 1 cached JSON) + post-conversion
+       provenance resolution (``resolve_model_snapshots``).
     4. Canonical PDF text assembly (``B*``) and IR construction (``from_docling``).
     5. Generic furniture stripping (``strip_page_furniture``).
     6. Label-free ``QualityReport`` computation and Layer 2 cache write.
@@ -403,6 +487,7 @@ def parse_pdf(
                 docling_cache_id=docling_cache_id,
                 parsed_cache_id=parsed_cache_id,
                 device=result_doc.device,
+                model_snapshots=result_doc.model_snapshots,
                 page_count=result_doc.page_count,
                 textless_pages=list(result_doc.textless_pages),
                 garbled_pages=list(result_doc.garbled_pages),
@@ -421,7 +506,9 @@ def parse_pdf(
         from docling_core.types.doc.document import DoclingDocument
 
         docling_doc: Any = DoclingDocument.load_from_json(layer1_path)
-        runtime_device = _read_layer1_device(layer1_meta_path)
+        runtime_device, model_snapshots = _read_layer1_meta(layer1_meta_path)
+        if not model_snapshots:
+            model_snapshots = resolve_model_snapshots(settings)
         docling_cache_hit = True
     else:
         runtime_device = _detect_runtime_device(settings.device)
@@ -449,9 +536,16 @@ def parse_pdf(
             )
 
         docling_doc = conv_result.document
+        # Resolve HF snapshot commits after conversion so freshly downloaded models exist.
+        model_snapshots = resolve_model_snapshots(settings)
         layer1_dir.mkdir(parents=True, exist_ok=True)
         docling_doc.save_as_json(layer1_path)
-        _write_layer1_meta(layer1_meta_path, device=runtime_device, versions=versions)
+        _write_layer1_meta(
+            layer1_meta_path,
+            device=runtime_device,
+            versions=versions,
+            model_snapshots=model_snapshots,
+        )
         docling_cache_hit = False
     docling_s = time.perf_counter() - t_docling
 
@@ -465,6 +559,7 @@ def parse_pdf(
         garbled_pages=preflight_report.garbled_pages,
         device=runtime_device,
         docling_version=docling_version,
+        model_snapshots=model_snapshots,
         cache_hit=False,
         docling_cache_hit=docling_cache_hit,
     )
@@ -507,6 +602,7 @@ def parse_pdf(
         docling_cache_id=docling_cache_id,
         parsed_cache_id=parsed_cache_id,
         device=final_doc.device,
+        model_snapshots=final_doc.model_snapshots,
         page_count=final_doc.page_count,
         textless_pages=list(final_doc.textless_pages),
         garbled_pages=list(final_doc.garbled_pages),

@@ -26,6 +26,7 @@ def test_docling_end_to_end_parses_synthetic_policy_captures_markers_tables_and_
     assert parsed.page_count == 3
     assert parsed.cache_hit is False
     assert parsed.docling_cache_hit is False
+    assert parsed.model_snapshots
     assert parsed.textless_pages == ()
     assert parsed.garbled_pages == ()
     assert len(parsed.blocks) > 0
@@ -39,6 +40,7 @@ def test_docling_end_to_end_parses_synthetic_policy_captures_markers_tables_and_
         assert block.bbox.bottom >= block.bbox.top
 
     assert parsed.quality is not None
+    assert parsed.quality.model_snapshots == parsed.model_snapshots
     assert parsed.quality.furniture_removed_total >= 3
     assert parsed.quality.non_furniture_coverage is not None
     assert parsed.quality.non_furniture_coverage >= 0.95
@@ -81,4 +83,5 @@ def test_docling_end_to_end_parses_synthetic_policy_captures_markers_tables_and_
     cached = parse_pdf(pdf_path, settings=settings, use_cache=True)
     assert cached.cache_hit is True
     assert cached.docling_cache_hit is True
+    assert cached.model_snapshots == parsed.model_snapshots
     assert cached.page_count == 3

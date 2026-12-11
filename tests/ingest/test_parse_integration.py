@@ -91,6 +91,10 @@ def _fetch_parse_rows(
 
 
 def _fixture_parsed_doc(sha256: str) -> ParsedDocument:
+    snapshots = {
+        "layout": "docling-project/docling-layout-heron@8f39ad3c0b4c",
+        "tableformer": "docling-project/docling-models@abcdef123456",
+    }
     quality = QualityReport(
         non_furniture_coverage=0.991,  # below 99.5% -> triggers warning mark in CLI
         pdf_non_furniture_chars=1000,
@@ -121,6 +125,7 @@ def _fixture_parsed_doc(sha256: str) -> ParsedDocument:
             total_s=1.25,
         ),
         multi_claimed_chars=0,
+        model_snapshots=snapshots,
         pages=(
             PageQuality(
                 page=1,
@@ -253,6 +258,7 @@ def _fixture_parsed_doc(sha256: str) -> ParsedDocument:
         garbled_pages=(),
         device="cpu",
         docling_version="2.158.0",
+        model_snapshots=snapshots,
         cache_hit=False,
         docling_cache_hit=False,
         elapsed_s=1.25,
@@ -318,6 +324,8 @@ def test_ingest_parse_persists_product_source_doc_quality_report_and_dump(
     # Inspect dumped JSON.
     dumped = json.loads(dump_path.read_text(encoding="utf-8"))
     assert dumped["page_count"] == 2
+    assert dumped["model_snapshots"] == fixture_doc.model_snapshots
+    assert dumped["quality"]["model_snapshots"] == fixture_doc.model_snapshots
     assert dumped["quality"]["non_furniture_coverage"] == 0.991
     assert any("pre-authorization and Pre-Existing" in b["text"] for b in dumped["blocks"])
 
@@ -339,6 +347,8 @@ def test_ingest_parse_persists_product_source_doc_quality_report_and_dump(
     assert runs[0].counts["furniture_removed"] == 2
     assert runs[0].counts["tables"] == 1
     assert runs[0].counts["table_cells"] == 4
+    assert runs[0].counts["model_snapshots"] == fixture_doc.model_snapshots
+    assert runs[0].counts["quality"]["model_snapshots"] == fixture_doc.model_snapshots
     assert runs[0].counts["quality"]["non_furniture_coverage"] == 0.991
     assert runs[0].counts["quality"]["multi_claimed_chars"] == 0
     assert runs[0].counts["quality"]["timings"]["total_s"] == 1.25

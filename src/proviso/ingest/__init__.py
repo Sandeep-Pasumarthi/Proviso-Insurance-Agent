@@ -40,6 +40,8 @@ from proviso.ingest.normalize import (
 )
 from proviso.ingest.parse import (
     POSTPROC_VERSION,
+    TABLEFORMER_REPO_ID,
+    TABLEFORMER_REVISION,
     build_converter,
     build_docling_cache_key,
     build_parsed_cache_key,
@@ -49,6 +51,7 @@ from proviso.ingest.parse import (
     get_pypdfium2_version,
     parse_pdf,
     pipeline_options_fingerprint,
+    resolve_model_snapshots,
 )
 from proviso.ingest.preflight import (
     MAX_CTRL_PUA_RATE,
@@ -105,6 +108,8 @@ __all__ = [
     "POSTPROC_VERSION",
     "SPACE_K_EM",
     "STREAM_BREAK_EM",
+    "TABLEFORMER_REPO_ID",
+    "TABLEFORMER_REVISION",
     "BBox",
     "Block",
     "BlockLabel",
@@ -153,6 +158,7 @@ __all__ = [
     "preflight_page_glyphs",
     "preflight_pdf",
     "read_page_glyphs",
+    "resolve_model_snapshots",
     "save_manifest",
     "search_normalize",
     "sha256_file",
