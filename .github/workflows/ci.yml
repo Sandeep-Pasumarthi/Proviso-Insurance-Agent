@@ -39,5 +39,10 @@ jobs:
       - name: Type-check (pyright)
         run: uv run pyright
 
-      - name: Test with coverage (pytest)
-        run: uv run pytest --cov=proviso -m "not live"
+      - name: Unit tests (pytest)
+        run: uv run pytest --cov=proviso --cov-report= -m "not live and not integration"
+
+      - name: Integration tests with Postgres 19 (pytest)
+        env:
+          PROVISO_REQUIRE_DOCKER: "1"
+        run: uv run pytest --cov=proviso --cov-append --cov-report=term-missing --cov-fail-under=90 -m "integration"

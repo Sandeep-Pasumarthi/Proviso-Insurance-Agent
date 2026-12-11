@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:19.0
+    # Local development credentials only — never use in staging/prod (M8 uses AWS Secrets Manager).
+    environment:
+      POSTGRES_USER: proviso
+      POSTGRES_PASSWORD: proviso
+      POSTGRES_DB: proviso
+    ports:
+      - "5432:5432"
+    volumes:
+      # PostgreSQL 18/19 uses /var/lib/postgresql (PGDATA defaults to /var/lib/postgresql/19/docker).
+      - proviso_pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U proviso -d proviso"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  proviso_pgdata:

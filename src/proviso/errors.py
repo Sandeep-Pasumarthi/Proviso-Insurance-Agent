@@ -43,6 +43,17 @@ class ConfigError(ProvisoError):
     http_status: ClassVar[int] = 500
 
 
+class DataIntegrityError(ProvisoError):
+    """Raised when a database write violates an immutability or integrity rule.
+
+    For example, re-ingesting an existing ``clause_id`` with a different
+    ``text_hash``, or failing a PostgreSQL constraint check.
+    """
+
+    code: ClassVar[str] = "data_integrity_error"
+    http_status: ClassVar[int] = 409
+
+
 class ExternalServiceError(ProvisoError):
     """Raised when an upstream external dependency fails."""
 
@@ -131,6 +142,7 @@ class NotFoundError(ProvisoError):
 __all__ = [
     "BudgetExceededError",
     "ConfigError",
+    "DataIntegrityError",
     "ExternalServiceError",
     "LLMError",
     "NotFoundError",

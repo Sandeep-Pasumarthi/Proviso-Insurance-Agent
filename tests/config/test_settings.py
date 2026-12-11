@@ -33,11 +33,51 @@ def test_defaults_load_in_stub_mode() -> None:
     assert settings.google.api_key is None
     assert settings.pinecone.api_key is None
     assert settings.postgres.dsn is None
+    assert settings.postgres.pool_size == 5
+    assert settings.postgres.max_overflow == 5
+    assert settings.postgres.pool_timeout_s == 30.0
+    assert settings.postgres.echo is False
     assert settings.redis.url is None
     assert settings.langfuse.public_key is None
     assert settings.langfuse.secret_key is None
     assert str(settings.langfuse.host) == "https://cloud.langfuse.com/"
     assert settings.aws.region == "ap-south-1"
+
+
+def test_postgres_pool_settings_overrides_and_validation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("PROVISO_POSTGRES__POOL_SIZE", "8")
+    monkeypatch.setenv("PROVISO_POSTGRES__MAX_OVERFLOW", "2")
+    monkeypatch.setenv("PROVISO_POSTGRES__POOL_TIMEOUT_S", "15.5")
+    monkeypatch.setenv("PROVISO_POSTGRES__ECHO", "true")
+
+    settings = load_settings(_env_file=None)
+    assert settings.postgres.pool_size == 8
+    assert settings.postgres.max_overflow == 2
+    assert settings.postgres.pool_timeout_s == 15.5
+    assert settings.postgres.echo is True
+
+
+@pytest.mark.parametrize(
+    ("env_var", "bad_value"),
+    [
+        ("PROVISO_POSTGRES__POOL_SIZE", "0"),
+        ("PROVISO_POSTGRES__POOL_SIZE", "101"),
+        ("PROVISO_POSTGRES__MAX_OVERFLOW", "-1"),
+        ("PROVISO_POSTGRES__POOL_TIMEOUT_S", "0"),
+        ("PROVISO_POSTGRES__POOL_TIMEOUT_S", "-5"),
+    ],
+)
+def test_postgres_pool_settings_reject_invalid_bounds(
+    monkeypatch: pytest.MonkeyPatch,
+    env_var: str,
+    bad_value: str,
+) -> None:
+    monkeypatch.setenv(env_var, bad_value)
+
+    with pytest.raises(ConfigError):
+        load_settings(_env_file=None)
 
 
 def test_llm_cache_settings_defaults_and_overrides(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -94,11 +94,20 @@ class PineconeSettings(BaseModel):
 
 
 class PostgresSettings(BaseModel):
-    """PostgreSQL connection settings (used from M1)."""
+    """PostgreSQL connection and async pool settings (used from M1).
+
+    Keep per-task ``pool_size`` and ``max_overflow`` small so
+    ``workers * (pool_size + max_overflow)`` stays bounded and pairs cleanly
+    with AWS RDS Proxy at production scale (DESIGN §14).
+    """
 
     model_config = ConfigDict(frozen=True)
 
     dsn: SecretStr | None = None
+    pool_size: int = Field(default=5, ge=1, le=100)
+    max_overflow: int = Field(default=5, ge=0, le=100)
+    pool_timeout_s: float = Field(default=30.0, gt=0.0, le=300.0)
+    echo: bool = False
 
 
 class RedisSettings(BaseModel):

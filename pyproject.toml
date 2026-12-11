@@ -8,14 +8,17 @@ authors = [
 ]
 requires-python = ">=3.13"
 dependencies = [
+    "alembic>=1.20.1",
     "httpx>=0.29.0",
     "langchain-core>=1.9.2",
     "langchain-google-genai>=4.6.0",
     "langchain-openrouter>=0.3.0",
     "langfuse>=5.3.0",
     "numpy>=2.5.5",
+    "psycopg[binary]>=3.3.10",
     "pydantic-settings>=2.16.4",
     "pyyaml>=6.0.4",
+    "sqlalchemy[asyncio]>=2.1.10",
     "structlog>=26.1.0",
     "typer>=0.29.3",
 ]
@@ -35,6 +38,7 @@ dev = [
     "pytest-asyncio>=1.5.0",
     "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
+    "testcontainers[postgres]>=4.15.0",
     "types-pyyaml>=6.0.12.20261206",
 ]
 
@@ -65,6 +69,9 @@ ignore = [
 "tests/**/*.py" = [
     "S101",  # allow `assert` in pytest tests (disallowed in src/ because `python -O` strips it)
 ]
+"migrations/versions/*.py" = [
+    "N999",  # Alembic revision filenames start with numeric prefixes (e.g. 0001_core_schema.py)
+]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -72,7 +79,7 @@ indent-style = "space"
 line-ending = "lf"
 
 [tool.pyright]
-include = ["src", "tests", "scripts"]
+include = ["src", "tests", "scripts", "migrations"]
 pythonVersion = "3.13"
 typeCheckingMode = "strict"
 venvPath = "."
@@ -85,6 +92,7 @@ asyncio_default_fixture_loop_scope = "function"
 addopts = "-ra --strict-markers --strict-config"
 markers = [
     "live: tests that call real external services (deselect with -m 'not live')",
+    "integration: tests that require Docker / Testcontainers Postgres (deselect with -m 'not integration')",
 ]
 
 [tool.coverage.run]

@@ -7,6 +7,7 @@ import pytest
 from proviso.errors import (
     BudgetExceededError,
     ConfigError,
+    DataIntegrityError,
     ExternalServiceError,
     LLMError,
     NotFoundError,
@@ -17,6 +18,7 @@ from proviso.errors import (
 ALL_ERROR_CLASSES: tuple[type[ProvisoError], ...] = (
     ProvisoError,
     ConfigError,
+    DataIntegrityError,
     ExternalServiceError,
     LLMError,
     BudgetExceededError,
@@ -29,6 +31,7 @@ def test_every_error_class_has_a_unique_code_and_expected_http_status() -> None:
     expected: dict[type[ProvisoError], tuple[str, int]] = {
         ProvisoError: ("proviso_error", 500),
         ConfigError: ("config_error", 500),
+        DataIntegrityError: ("data_integrity_error", 409),
         ExternalServiceError: ("external_service_error", 502),
         LLMError: ("llm_error", 502),
         BudgetExceededError: ("budget_exceeded", 409),
@@ -59,6 +62,22 @@ def test_config_error_m02_call_site_still_works() -> None:
         "code": "config_error",
         "message": "missing key",
         "details": {},
+    }
+
+
+def test_data_integrity_error_code_status_and_details() -> None:
+    err = DataIntegrityError(
+        "clause hash mismatch",
+        details={"clause_id": "SHAHLIP26045V042526/v4/4.1"},
+    )
+
+    assert isinstance(err, ProvisoError)
+    assert err.code == "data_integrity_error"
+    assert err.http_status == 409
+    assert err.to_dict() == {
+        "code": "data_integrity_error",
+        "message": "clause hash mismatch",
+        "details": {"clause_id": "SHAHLIP26045V042526/v4/4.1"},
     }
 
 

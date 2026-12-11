@@ -1,12 +1,23 @@
-"""Shared pytest fixtures for isolating environment state and settings caches."""
+"""Shared pytest fixtures and asyncio event-loop configuration."""
 
+import asyncio
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
 
 from proviso.config import get_settings
+from proviso.store.db import make_event_loop
+
+
+def pytest_asyncio_loop_factories(
+    config: pytest.Config,
+    item: pytest.Item,
+) -> dict[str, Callable[[], asyncio.AbstractEventLoop]]:
+    """Configure a psycopg-compatible event loop factory (SelectorEventLoop on Windows)."""
+    del config, item
+    return {"default": make_event_loop}
 
 
 @pytest.fixture(autouse=True)
