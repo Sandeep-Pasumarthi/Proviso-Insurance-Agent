@@ -225,3 +225,6 @@ __marimo__/
 # Claude
 /.claude
 /CLAUDE.md
+
+# Raw insurer policy PDFs (kept out of git for size and copyright; tracked via data/corpus/manifest.yaml)
+data/raw/

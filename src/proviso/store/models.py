@@ -275,7 +275,7 @@ class Clause(Base):
 
 
 class IngestionRun(Base):
-    """Audit record for one stage of policy ingestion (counts, LLM calls, cost)."""
+    """Audit record for one stage of policy ingestion (counts, quality report, LLM calls, cost)."""
 
     __tablename__ = "ingestion_run"
 
@@ -303,7 +303,7 @@ class IngestionRun(Base):
         server_default=func.now(),
     )
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    counts: Mapped[dict[str, int]] = mapped_column(
+    counts: Mapped[dict[str, Any]] = mapped_column(
         postgresql.JSONB(astext_type=sa.Text()),
         nullable=False,
         default=dict,

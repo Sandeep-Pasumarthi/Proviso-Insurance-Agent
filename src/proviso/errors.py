@@ -54,6 +54,13 @@ class DataIntegrityError(ProvisoError):
     http_status: ClassVar[int] = 409
 
 
+class ParseError(ProvisoError):
+    """Raised when a source PDF cannot be read or Docling conversion fails."""
+
+    code: ClassVar[str] = "parse_error"
+    http_status: ClassVar[int] = 422
+
+
 class ExternalServiceError(ProvisoError):
     """Raised when an upstream external dependency fails."""
 
@@ -146,6 +153,7 @@ __all__ = [
     "ExternalServiceError",
     "LLMError",
     "NotFoundError",
+    "ParseError",
     "ProvisoError",
     "RunLimitExceededError",
 ]

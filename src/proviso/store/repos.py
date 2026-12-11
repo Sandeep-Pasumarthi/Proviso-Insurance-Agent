@@ -3,7 +3,7 @@
 import hashlib
 import uuid
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -251,7 +251,6 @@ class ClauseRepo:
         if not clauses:
             return UpsertReport(inserted=0, unchanged=0)
 
-        # Deduplicate within the incoming payload first and fail fast on in-batch conflicts.
         deduped_rows: list[dict[str, Any]] = []
         seen_hashes: dict[str, str] = {}
         in_batch_conflicts: list[str] = []
@@ -406,11 +405,11 @@ class IngestionRunRepo:
         self,
         run_id: uuid.UUID,
         *,
-        counts: dict[str, int] | None = None,
+        counts: Mapping[str, Any] | None = None,
         llm_calls: int = 0,
         cost_usd: Decimal = Decimal("0"),
     ) -> IngestionRun:
-        """Mark an ingestion run as ``succeeded`` with final counts and spend."""
+        """Mark an ingestion run as ``succeeded`` with final counts/quality report and spend."""
         run = await self.get(run_id)
         run.status = IngestionRunStatus.SUCCEEDED
         run.finished_at = datetime.now(UTC)
@@ -426,7 +425,7 @@ class IngestionRunRepo:
         run_id: uuid.UUID,
         *,
         error: str,
-        counts: dict[str, int] | None = None,
+        counts: Mapping[str, Any] | None = None,
         llm_calls: int = 0,
         cost_usd: Decimal = Decimal("0"),
     ) -> IngestionRun:

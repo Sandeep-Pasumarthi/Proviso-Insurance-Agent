@@ -1,0 +1,68 @@
+documents:
+- uin: SHAHLIP26045V042526
+  version: v4
+  insurer: Star Health and Allied Insurance Co. Ltd.
+  product_name: Arogya Sanjeevani Policy
+  doc_kind: wording
+  file_name: star_arogya_sanjeevani_wording.pdf
+  source_url: https://d28c6jni2fmamz.cloudfront.net/Policy_Arogya_Sanjeevani_Insurance_Policy_V_12_84d133b97f.pdf
+  sha256: ee7b02424ab9274b790a0935d1f51f3c8088bd9a80f485d411597dbe8e4954c0
+  page_count: 26
+  irdai_standard_product: true
+  notes: null
+- uin: SHAHLIP26045V042526
+  version: v4
+  insurer: Star Health and Allied Insurance Co. Ltd.
+  product_name: Arogya Sanjeevani Policy
+  doc_kind: cis
+  file_name: star_arogya_sanjeevani_cis.pdf
+  source_url: https://d28c6jni2fmamz.cloudfront.net/CIS_Arogya_Sanjeevani_Insurance_Policy_V_2_54bfcb3b5e.pdf
+  sha256: f222f8ea5d6b407430a05ff1677c5a89e507ae43fd7306ee86e6a3694b5630d2
+  page_count: 16
+  irdai_standard_product: true
+  notes: null
+- uin: HDFHLIP26058V082526
+  version: v8
+  insurer: HDFC ERGO General Insurance Co. Ltd.
+  product_name: 'my: Optima Secure'
+  doc_kind: wording
+  file_name: hdfc_optima_secure_wording.pdf
+  source_url: https://customer-portal-assets.hdfcergo.com/documents/PolicyWordings_myOptimaSecure-76673175551.pdf
+  sha256: 195eb0499db969c6789472e7f87ef1c72da110e2a8c7761ecb5add378fe964c1
+  page_count: 69
+  irdai_standard_product: false
+  notes: null
+- uin: HDFHLIP26058V082526
+  version: v8
+  insurer: HDFC ERGO General Insurance Co. Ltd.
+  product_name: 'my: Optima Secure'
+  doc_kind: cis
+  file_name: hdfc_optima_secure_cis.pdf
+  source_url: https://customer-portal-assets.hdfcergo.com/documents/CIS_Website_myOptimaSecure-751325733632.pdf
+  sha256: ce6e33e8e3780b2d7f95108ca397ddd4eb42cb174cf2ad0121584225af8fbce1
+  page_count: 8
+  irdai_standard_product: false
+  notes: null
+- uin: NIAHLIP25040V102425
+  version: v10
+  insurer: The New India Assurance Co. Ltd.
+  product_name: New India Mediclaim Policy
+  doc_kind: wording
+  file_name: nia_mediclaim_wording.pdf
+  source_url: https://www.newindia.co.in/assets/docs/know-more/health/new-india-mediclaim-policy/PolicyClause_%20NewIndiaMediclaimPolicy.pdf
+  sha256: fda8fa21a04aadb720000e82be5a9afcf113dfa99e1343917b84435f55ef9133
+  page_count: 52
+  irdai_standard_product: false
+  notes: null
+- uin: NIAHLIP25040V102425
+  version: v10
+  insurer: The New India Assurance Co. Ltd.
+  product_name: New India Mediclaim Policy
+  doc_kind: cis
+  file_name: nia_mediclaim_cis.pdf
+  source_url: https://www.newindia.co.in/health-insurance/health-insurance-policy
+  sha256: 67a81e3cf1beac7d9e3b2205aa92eec67bbf2e57d3ebed71eac941ab3b91e34a
+  page_count: 5
+  irdai_standard_product: false
+  notes: No UIN printed; confirmed latest from newindia.co.in on 2026-12-11; mentions
+    UPLIFT plan

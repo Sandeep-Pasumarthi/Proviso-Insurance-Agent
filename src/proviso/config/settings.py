@@ -1,6 +1,7 @@
 """Application settings loaded from environment variables and .env files."""
 
 import functools
+from enum import StrEnum
 from pathlib import Path
 from typing import Any, Literal, Self
 
@@ -34,6 +35,14 @@ _PROVIDER_ENV_VARS: dict[ProviderName, str] = {
 def _has_secret(value: SecretStr | None) -> bool:
     """Return True when a secret is set and contains non-whitespace characters."""
     return value is not None and bool(value.get_secret_value().strip())
+
+
+class IngestDevice(StrEnum):
+    """Hardware accelerator preference for Docling PDF parsing."""
+
+    AUTO = "auto"
+    CPU = "cpu"
+    CUDA = "cuda"
 
 
 class AppSettings(BaseModel):
@@ -110,6 +119,21 @@ class PostgresSettings(BaseModel):
     echo: bool = False
 
 
+class IngestSettings(BaseModel):
+    """Policy corpus paths and Docling PDF parsing options (used from M1.2)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    raw_dir: Path = Path("data/raw")
+    cache_dir: Path = Path(".cache/docling")
+    manifest_path: Path = Path("data/corpus/manifest.yaml")
+    device: IngestDevice = IngestDevice.AUTO
+    ocr: Literal["auto", "off", "force"] = "auto"
+    table_mode: Literal["accurate", "fast"] = "accurate"
+    num_threads: int = Field(default=4, ge=1, le=64)
+    artifacts_path: Path | None = None
+
+
 class RedisSettings(BaseModel):
     """Redis connection settings (used from M6)."""
 
@@ -158,6 +182,7 @@ class Settings(BaseSettings):
     google: GoogleSettings = Field(default_factory=GoogleSettings)
     pinecone: PineconeSettings = Field(default_factory=PineconeSettings)
     postgres: PostgresSettings = Field(default_factory=PostgresSettings)
+    ingest: IngestSettings = Field(default_factory=IngestSettings)
     redis: RedisSettings = Field(default_factory=RedisSettings)
     langfuse: LangfuseSettings = Field(default_factory=LangfuseSettings)
     aws: AWSSettings = Field(default_factory=AWSSettings)

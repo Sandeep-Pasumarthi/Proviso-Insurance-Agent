@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from proviso.config import (
+    IngestDevice,
     get_settings,
     load_models_config,
     load_settings,
@@ -37,11 +38,61 @@ def test_defaults_load_in_stub_mode() -> None:
     assert settings.postgres.max_overflow == 5
     assert settings.postgres.pool_timeout_s == 30.0
     assert settings.postgres.echo is False
+    assert settings.ingest.raw_dir == Path("data/raw")
+    assert settings.ingest.cache_dir == Path(".cache/docling")
+    assert settings.ingest.manifest_path == Path("data/corpus/manifest.yaml")
+    assert settings.ingest.device == IngestDevice.AUTO
+    assert settings.ingest.ocr == "auto"
+    assert settings.ingest.table_mode == "accurate"
+    assert settings.ingest.num_threads == 4
+    assert settings.ingest.artifacts_path is None
     assert settings.redis.url is None
     assert settings.langfuse.public_key is None
     assert settings.langfuse.secret_key is None
     assert str(settings.langfuse.host) == "https://cloud.langfuse.com/"
     assert settings.aws.region == "ap-south-1"
+
+
+def test_ingest_settings_overrides_and_validation(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PROVISO_INGEST__RAW_DIR", "custom/raw")
+    monkeypatch.setenv("PROVISO_INGEST__CACHE_DIR", "custom/cache")
+    monkeypatch.setenv("PROVISO_INGEST__MANIFEST_PATH", "custom/manifest.yaml")
+    monkeypatch.setenv("PROVISO_INGEST__DEVICE", "cuda")
+    monkeypatch.setenv("PROVISO_INGEST__OCR", "off")
+    monkeypatch.setenv("PROVISO_INGEST__TABLE_MODE", "fast")
+    monkeypatch.setenv("PROVISO_INGEST__NUM_THREADS", "8")
+    monkeypatch.setenv("PROVISO_INGEST__ARTIFACTS_PATH", "models/docling")
+
+    settings = load_settings(_env_file=None)
+    assert settings.ingest.raw_dir == Path("custom/raw")
+    assert settings.ingest.cache_dir == Path("custom/cache")
+    assert settings.ingest.manifest_path == Path("custom/manifest.yaml")
+    assert settings.ingest.device == IngestDevice.CUDA
+    assert settings.ingest.ocr == "off"
+    assert settings.ingest.table_mode == "fast"
+    assert settings.ingest.num_threads == 8
+    assert settings.ingest.artifacts_path == Path("models/docling")
+
+
+@pytest.mark.parametrize(
+    ("env_var", "bad_value"),
+    [
+        ("PROVISO_INGEST__DEVICE", "tpu"),
+        ("PROVISO_INGEST__OCR", "always"),
+        ("PROVISO_INGEST__TABLE_MODE", "ultra"),
+        ("PROVISO_INGEST__NUM_THREADS", "0"),
+        ("PROVISO_INGEST__NUM_THREADS", "65"),
+    ],
+)
+def test_ingest_settings_reject_invalid_values(
+    monkeypatch: pytest.MonkeyPatch,
+    env_var: str,
+    bad_value: str,
+) -> None:
+    monkeypatch.setenv(env_var, bad_value)
+
+    with pytest.raises(ConfigError):
+        load_settings(_env_file=None)
 
 
 def test_postgres_pool_settings_overrides_and_validation(

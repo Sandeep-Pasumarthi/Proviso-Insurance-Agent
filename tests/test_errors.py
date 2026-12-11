@@ -11,6 +11,7 @@ from proviso.errors import (
     ExternalServiceError,
     LLMError,
     NotFoundError,
+    ParseError,
     ProvisoError,
     RunLimitExceededError,
 )
@@ -19,6 +20,7 @@ ALL_ERROR_CLASSES: tuple[type[ProvisoError], ...] = (
     ProvisoError,
     ConfigError,
     DataIntegrityError,
+    ParseError,
     ExternalServiceError,
     LLMError,
     BudgetExceededError,
@@ -32,6 +34,7 @@ def test_every_error_class_has_a_unique_code_and_expected_http_status() -> None:
         ProvisoError: ("proviso_error", 500),
         ConfigError: ("config_error", 500),
         DataIntegrityError: ("data_integrity_error", 409),
+        ParseError: ("parse_error", 422),
         ExternalServiceError: ("external_service_error", 502),
         LLMError: ("llm_error", 502),
         BudgetExceededError: ("budget_exceeded", 409),
@@ -78,6 +81,22 @@ def test_data_integrity_error_code_status_and_details() -> None:
         "code": "data_integrity_error",
         "message": "clause hash mismatch",
         "details": {"clause_id": "SHAHLIP26045V042526/v4/4.1"},
+    }
+
+
+def test_parse_error_code_status_and_details() -> None:
+    err = ParseError(
+        "Docling conversion failed",
+        details={"path": "broken.pdf", "status": "failure"},
+    )
+
+    assert isinstance(err, ProvisoError)
+    assert err.code == "parse_error"
+    assert err.http_status == 422
+    assert err.to_dict() == {
+        "code": "parse_error",
+        "message": "Docling conversion failed",
+        "details": {"path": "broken.pdf", "status": "failure"},
     }
 
 
