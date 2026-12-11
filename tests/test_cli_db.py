@@ -1,5 +1,6 @@
 """Unit tests for the ``proviso db`` CLI commands (no Docker required)."""
 
+import re
 from typing import Any, cast
 
 import pytest
@@ -11,6 +12,9 @@ from proviso import cli
 from proviso.config import get_settings
 
 runner = CliRunner()
+# Typer forces Rich colour output when GITHUB_ACTIONS is set, and Rich styles
+# "-" and "-revision" separately, so strip ANSI codes before matching text.
+_ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;]*m")
 _FAKE_DSN = "postgresql+psycopg://proviso:devonly@localhost:5432/proviso"
 
 
@@ -37,7 +41,7 @@ def test_db_downgrade_requires_explicit_revision() -> None:
     result = runner.invoke(cli.app, ["db", "downgrade"])
 
     assert result.exit_code != 0
-    assert "--revision" in result.stderr
+    assert "--revision" in _ANSI_ESCAPE.sub("", result.stderr)
 
 
 def test_db_ping_prints_server_version(monkeypatch: pytest.MonkeyPatch) -> None:
